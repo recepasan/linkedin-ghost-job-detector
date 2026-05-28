@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="popup.css" />
+    <title>Ghost Job Detector</title>
+  </head>
+  <body>
+    <header>
+      <h1>👻 Ghost Job Detector</h1>
+      <button id="tab-toggle" class="link">⚙️ Ayarlar</button>
+    </header>
+
+    <!-- Sonuç görünümü -->
+    <section id="result-view">
+      <div id="no-result" class="muted">
+        Bir LinkedIn iş ilanı açın. Analiz sayfada otomatik görünür.
+      </div>
+      <div id="result-card" hidden>
+        <div class="score-row">
+          <span id="score-emoji"></span>
+          <div>
+            <div id="score-num"></div>
+            <div id="score-verdict" class="muted"></div>
+          </div>
+        </div>
+        <div class="bar"><div id="bar-fill"></div></div>
+        <ul id="reasons"></ul>
+        <p id="summary" class="summary" hidden></p>
+      </div>
+      <div class="btn-row">
+        <button id="reanalyze">🔄 Yeniden Tara</button>
+        <button id="run-ai" class="primary">🤖 AI Analizi</button>
+      </div>
+    </section>
+
+    <!-- Ayarlar görünümü -->
+    <section id="settings-view" hidden>
+      <label for="apiKey">OpenAI API Anahtarı</label>
+      <input id="apiKey" type="password" placeholder="sk-..." />
+      <p class="hint">
+        Anahtar yalnızca tarayıcınızda (chrome.storage) saklanır.
+        <a href="https://platform.openai.com/api-keys" target="_blank">Anahtar al ↗</a>
+      </p>
+
+      <label for="model">Model</label>
+      <select id="model">
+        <option value="gpt-4o-mini">GPT-4o mini (hızlı/ucuz)</option>
+        <option value="gpt-4o">GPT-4o (dengeli)</option>
+        <option value="gpt-4.1">GPT-4.1 (en güçlü)</option>
+      </select>
+
+      <label class="checkbox">
+        <input id="autoAi" type="checkbox" />
+        Her ilanda otomatik AI analizi yap
+      </label>
+
+      <button id="save" class="primary">Kaydet</button>
+      <div id="saved-msg" class="saved" hidden>✓ Kaydedildi</div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

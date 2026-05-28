@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "LinkedIn Ghost Job Detector",
+  "version": "1.0.0",
+  "description": "LinkedIn iş ilanlarını analiz ederek hayalet (ghost) ilan olasılığını ölçer. Kural tabanlı + opsiyonel OpenAI analizi.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://www.linkedin.com/*",
+    "https://api.openai.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/*"],
+      "js": [
+        "src/scraper.js",
+        "src/analyzer.js",
+        "src/ui.js",
+        "src/content.js"
+      ],
+      "css": ["styles/badge.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Ghost Job Detector"
+  }
+}

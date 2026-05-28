@@ -1,0 +1,85 @@
+/* badge.css — sayfaya enjekte edilen yüzen skor kartı */
+#ghost-detector-panel {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  width: 320px;
+  max-height: 80vh;
+  overflow-y: auto;
+  z-index: 2147483646;
+  background: #ffffff;
+  color: #1d1d1f;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+  font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  border-top: 5px solid #8e8e93;
+  animation: gd-in 0.18s ease-out;
+}
+@keyframes gd-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#ghost-detector-panel.gd-level-low { border-top-color: #34c759; }
+#ghost-detector-panel.gd-level-medium { border-top-color: #ff9f0a; }
+#ghost-detector-panel.gd-level-high { border-top-color: #ff3b30; }
+
+#ghost-detector-panel .gd-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 14px 8px;
+}
+#ghost-detector-panel .gd-emoji { font-size: 22px; line-height: 1; }
+#ghost-detector-panel .gd-title { flex: 1; }
+#ghost-detector-panel .gd-title strong { font-size: 15px; }
+#ghost-detector-panel .gd-verdict { color: #6e6e73; margin-top: 2px; }
+#ghost-detector-panel .gd-aibadge {
+  background: #5e5ce6; color: #fff; font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 6px; margin-left: 4px; vertical-align: middle;
+}
+#ghost-detector-panel .gd-close {
+  background: none; border: none; font-size: 20px; color: #aeaeb2;
+  cursor: pointer; line-height: 1; padding: 0 2px;
+}
+#ghost-detector-panel .gd-close:hover { color: #1d1d1f; }
+
+#ghost-detector-panel .gd-bar {
+  height: 6px; background: #e5e5ea; margin: 0 14px 10px; border-radius: 3px; overflow: hidden;
+}
+#ghost-detector-panel .gd-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+.gd-level-low .gd-bar-fill { background: #34c759; }
+.gd-level-medium .gd-bar-fill { background: #ff9f0a; }
+.gd-level-high .gd-bar-fill { background: #ff3b30; }
+
+#ghost-detector-panel .gd-reasons {
+  list-style: none; margin: 0; padding: 0 14px;
+}
+#ghost-detector-panel .gd-reasons li {
+  display: flex; gap: 8px; align-items: baseline;
+  padding: 5px 0; border-bottom: 1px solid #f2f2f7;
+}
+#ghost-detector-panel .gd-reasons li:last-child { border-bottom: none; }
+#ghost-detector-panel .gd-pts {
+  flex: 0 0 auto; min-width: 28px; text-align: center;
+  background: #f2f2f7; color: #ff3b30; font-weight: 700; font-size: 11px;
+  padding: 1px 4px; border-radius: 5px;
+}
+#ghost-detector-panel .gd-pts-ai { color: #5e5ce6; }
+#ghost-detector-panel .gd-empty { color: #6e6e73; padding: 8px 0; }
+
+#ghost-detector-panel .gd-summary {
+  margin: 8px 14px; padding: 8px 10px; background: #f5f5f7;
+  border-radius: 8px; color: #3a3a3c;
+}
+#ghost-detector-panel .gd-error {
+  margin: 8px 14px; color: #ff3b30; font-size: 12px;
+}
+#ghost-detector-panel .gd-actions { padding: 8px 14px 14px; }
+#ghost-detector-panel .gd-ai-btn {
+  width: 100%; padding: 9px; border: none; border-radius: 9px;
+  background: #5e5ce6; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer;
+}
+#ghost-detector-panel .gd-ai-btn:hover:not(:disabled) { background: #4a48c4; }
+#ghost-detector-panel .gd-ai-btn:disabled { background: #c7c7cc; cursor: default; }
