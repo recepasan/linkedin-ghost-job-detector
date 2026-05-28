@@ -39,7 +39,7 @@
       "reason.namedPoster": "İlanı yayınlayan kişi belli / işe alım ekibi ulaşılabilir",
 
       // Popup
-      "popup.title": "👻 Ghost Job Detector",
+      "popup.title": "👻 Ghost Job Detector (Beta)",
       "popup.settings_btn": "⚙️ Ayarlar",
       "popup.back_btn": "← Sonuç",
       "popup.no_result": "Bir LinkedIn iş ilanı açın. Analiz sayfada otomatik görünür.",
@@ -97,7 +97,7 @@
       "reason.activelyReviewing": "LinkedIn: applicants are being actively reviewed (live posting)",
       "reason.namedPoster": "Job poster is identifiable / hiring team is reachable",
 
-      "popup.title": "👻 Ghost Job Detector",
+      "popup.title": "👻 Ghost Job Detector (Beta)",
       "popup.settings_btn": "⚙️ Settings",
       "popup.back_btn": "← Result",
       "popup.no_result": "Open a LinkedIn job posting. The analysis appears automatically.",

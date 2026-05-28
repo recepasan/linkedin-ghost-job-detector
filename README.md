@@ -1,120 +1,135 @@
-# 👻 LinkedIn Ghost Job Detector
+# 👻 LinkedIn Ghost Job Detector (Beta)
 
-LinkedIn iş ilanlarını tarayıp **hayalet ilan (ghost job)** olma olasılığını ölçen bir Chrome/Edge eklentisi (Manifest V3). Türkçe ve İngilizce arayüz desteklidir.
+🌐 **English** · **[Türkçe](./README.tr.md)**
 
-Hayalet ilan = şirketin aktif olarak işe almadığı halde açık tuttuğu ilanlar: CV havuzu oluşturma, marka görünürlüğü, sürekli açık "evergreen" pozisyonlar, çok eski / tekrar yayınlanan, muğlak ve kişiselleştirilmemiş ilanlar.
+> ⚠️ **Beta** — not yet feature-complete. Selectors/parsers may break as LinkedIn
+> updates its UI; feedback and PRs welcome.
 
-## Nasıl çalışır
+A Chrome/Edge extension (Manifest V3) that scans LinkedIn job postings and estimates the
+probability that the listing is a **ghost job**. UI is available in English and Turkish.
 
-İki katmanlı analiz:
+A ghost job = a posting kept open while the company isn't actively hiring: building a CV
+pool, brand visibility, perpetually open "evergreen" roles, very old / reposted, vague and
+impersonal listings.
 
-1. **Kural tabanlı (heuristic) — varsayılan, ücretsiz, anında**
+## How it works
 
-   Veriler üç kaynaktan, güvenilirlik sırasına göre alınır:
+Two layers of analysis:
 
-   - **(En iyi) LinkedIn Voyager API yanıtı.** Bir ilan açıldığında LinkedIn'in kendisi
-     `/voyager/api/graphql?...JobPostings...` isteğini atar. `interceptor.js` (sayfanın
-     MAIN world'ünde) `fetch`/`XHR`'ı yamalayıp bu **temiz, yapısal JSON yanıtını** yakalar
-     ve içerik script'ine iletir. Auth/csrf/queryId taklit edilmez — LinkedIn'in kendi
-     isteği okunur. Buradan `listedAt`, `originalListedAt`, `expireAt`, `closedAt`,
-     `repostedJob`, `jobState`, tam açıklama metni, `suspendReasons`, `posterId` gibi
-     **kesin** alanlar gelir.
-   - **Gömülü voyager JSON modeli** (sayfa HTML'inde) — API yakalanamazsa yedek.
-   - **Render edilmiş DOM** — başvuru sayısı ve "aktif inceleme" rozeti gibi yalnızca
-     arayüzde olan sinyaller için; ayrıca son çare yedeği.
+1. **Heuristic — default, free, instant**
 
-   JSON'daki **mutlak timestamp'ler** "3 hafta önce" gibi göreli metinlerden çok daha
-   güvenilirdir (kaydetme zamanı/saat dilimi belirsizliği yok); varsa onlar tercih edilir.
+   Data is collected from three sources, in order of reliability:
 
-   Ghost olasılığını **artıran** sinyaller:
-   - `suspendReasons`/`trustReviewDecision` dolu (LinkedIn şüpheli işaretlemiş) — en güçlü
-   - İlan yaşı (`listedAt`'ten kesin hesap; 8+ / 22+ / 45+ gün eşikleri)
-   - Çok uzun listeleme penceresi (`expireAt - listedAt` > 60/120 gün — sürekli/evergreen alım)
-   - Yeniden yayınlanma (`repostedJob` bayrağı veya `originalListedAt` farkı)
-   - Süresi dolmuş (`expireAt` geçmiş) ya da kapanmış (`closedAt`/`jobState`) ama hâlâ listede
-   - Yüksek başvuru sayısına rağmen hâlâ açık olması
-   - "Sürekli alım / yetenek havuzu" (evergreen) ifadeleri
-   - Klişe/buzzword yoğunluğu ("dinamik ekip", "rockstar", "fast-paced"…)
-   - Maaş bilgisinin olmaması, çok kısa / muğlak açıklama
+   - **(Best) LinkedIn Voyager API response.** When a job is opened, LinkedIn itself fires
+     a `/voyager/api/graphql?...JobPostings...` request. `interceptor.js` (running in the
+     page's MAIN world) patches `fetch`/`XHR` and captures this **clean, structured JSON
+     response**, then forwards it to the content script. No auth/csrf/queryId is
+     impersonated — we read LinkedIn's own request. From it we get precise fields:
+     `listedAt`, `originalListedAt`, `expireAt`, `closedAt`, `repostedJob`, `jobState`,
+     full description text, `suspendReasons`, `posterId`, and more.
+   - **Embedded voyager JSON model** in the page HTML — fallback if the API isn't captured.
+   - **Rendered DOM** — for signals that only live in the UI (applicant count, "actively
+     reviewing applicants" badge) and as a last-resort fallback.
 
-   Ghost olasılığını **azaltan** (canlı ilan) sinyaller:
-   - "Başvuranları aktif olarak inceleme" rozeti
-   - İlanı yayınlayan kişinin belli olması / işe alım ekibinin ulaşılabilir olması
+   The JSON's **absolute timestamps** are far more reliable than relative phrases like
+   "3 weeks ago" (no save-time/timezone ambiguity); when available, they take precedence.
 
-   Her sinyal puanlanır (pozitif sinyaller negatif puanla), toplam **0–100 ghost skoru**
-   üretilir ve gerekçeleriyle gösterilir.
+   Signals that **increase** ghost likelihood:
+   - `suspendReasons` / `trustReviewDecision` populated (LinkedIn flagged it) — strongest
+   - Listing age (precise calc from `listedAt`; thresholds at 8+ / 22+ / 45+ days)
+   - Very long listing window (`expireAt − listedAt` > 60/120 days — evergreen hiring)
+   - Reposted (`repostedJob` flag or `originalListedAt` gap)
+   - Expired (`expireAt` passed) or closed (`closedAt` / `jobState`) but still listed
+   - High applicant count yet still open
+   - Evergreen phrases ("always hiring", "talent pool", "yetenek havuzu", …)
+   - Cliché/buzzword density ("rockstar", "fast-paced", "dinamik ekip", …)
+   - No salary information, very short / vague description
 
-2. **AI (opsiyonel) — OpenAI**
-   - "🤖 AI ile derin analiz" butonuna basınca ilan metni OpenAI'a gönderilir,
-     model metni anlamlandırarak skor + kısa Türkçe özet döndürür.
-   - API anahtarı **yoksa eklenti yine tam çalışır** (sadece kural tabanlı).
+   Signals that **decrease** ghost likelihood (live posting):
+   - "Actively reviewing applicants" badge
+   - Identifiable job poster / reachable hiring team
 
-## Kurulum
+   Each signal is scored (positive signals subtract from the total) to produce a
+   **0–100 ghost score** with reasons listed.
 
-1. `chrome://extensions` (veya `edge://extensions`) adresini aç.
-2. Sağ üstten **Geliştirici modu**'nu aç.
-3. **Paketlenmemiş öğe yükle** → bu klasörü (`linkedin-ghost-job-detector`) seç.
-4. Bir LinkedIn iş ilanı aç (`linkedin.com/jobs/...`). Skor kartı sağ üstte belirir.
+2. **AI (optional) — OpenAI**
+   - Click "🤖 Deep AI analysis" and the listing text is sent to OpenAI, which returns
+     a score plus a short summary in the selected language.
+   - **The extension works fully without an API key** (heuristic only).
 
-## AI'yı etkinleştirme (opsiyonel)
+## Installation
 
-1. Eklenti simgesine tıkla → **⚙️ Ayarlar**.
-2. [OpenAI API anahtarını](https://platform.openai.com/api-keys) yapıştır, modeli seç, **Kaydet**.
-3. Sayfadaki karttan veya popup'tan AI analizini çalıştır.
-   - "Her ilanda otomatik AI analizi yap" kutusunu işaretlersen her ilan açılışında otomatik çalışır.
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Enable **Developer mode** (top right).
+3. Click **Load unpacked** → select this folder (`linkedin-ghost-job-detector`).
+4. Open any LinkedIn job posting (`linkedin.com/jobs/...`). The score card appears in
+   the top-right of the page (you can drag it anywhere).
 
-> Anahtar yalnızca senin tarayıcında `chrome.storage.local` içinde saklanır, hiçbir yere gönderilmez.
-> AI çağrıları OpenAI hesabını faturalandırır; maliyeti düşürmek için `gpt-4o-mini` varsayılandır.
+## Enabling AI (optional)
 
-## Dosya yapısı
+1. Click the extension icon → **⚙️ Settings**.
+2. Paste your [OpenAI API key](https://platform.openai.com/api-keys), pick a model,
+   click **Save**.
+3. Run the AI analysis from the in-page card or the popup.
+   - Tick "Run AI analysis automatically on every job" to do it on every job open.
+
+> The key is stored only in your browser (`chrome.storage.local`) and is never sent
+> anywhere else. AI calls bill your OpenAI account; `gpt-4o-mini` is the default to keep
+> cost low.
+
+## File layout
 
 ```
-manifest.json          # MV3 tanımı, izinler
-src/interceptor.js     # MAIN world — LinkedIn Voyager API yanıtlarını yakalar
-src/scraper.js         # Voyager JSON parse + gömülü JSON + DOM kazıma + birleştirme
-src/analyzer.js        # Kural tabanlı skorlama
-src/ui.js              # Sayfaya enjekte edilen skor kartı
-src/content.js         # Akış yönetimi + SPA navigasyon + API mesajlarını dinleme
-src/background.js       # OpenAI API çağrısı (service worker)
-popup/                 # Sonuç özeti + ayarlar arayüzü
-styles/badge.css       # Kart stilleri
+manifest.json          # MV3 declaration, permissions
+src/i18n.js            # TR + EN dictionaries and language management
+src/interceptor.js     # MAIN world — captures LinkedIn Voyager API responses
+src/scraper.js         # Voyager JSON parse + embedded JSON + DOM scrape + merge
+src/analyzer.js        # Heuristic scoring (language-agnostic reason objects)
+src/ui.js              # Injected, draggable score card
+src/content.js         # Flow orchestration + SPA navigation + API message listener
+src/background.js      # OpenAI API call (service worker)
+popup/                 # Result summary + settings UI
+styles/badge.css       # Card styles
 ```
 
-## Dil
+## Language
 
-Arayüz Türkçe ve İngilizce'yi destekler. Eklenti simgesi → **⚙️ Ayarlar / Settings** →
-**Panel dili / Panel language** seçeneğinden değiştir. Seçim hem sayfadaki kart hem de
-popup için anında uygulanır; AI analizinin döneceği dil de buna göre değişir.
+The UI supports English and Turkish. Extension icon → **⚙️ Settings** →
+**Panel language**. The change applies instantly to the in-page card and the popup; the
+language AI responds in changes accordingly.
 
-## Sınırlamalar & notlar
+## Limitations & notes
 
-- **API yakalama Chrome 111+ / güncel Edge gerektirir** (`content_scripts` `world: "MAIN"`).
-  Eski sürümlerde API katmanı devre dışı kalır, eklenti gömülü JSON + DOM ile çalışmaya devam eder.
-- **LinkedIn DOM'u sık değişir.** Selector'lar esnek ve metin/regex yedeklemeli yazıldı; yine de
-  bir gün veri çekilemezse `src/scraper.js` içindeki selector listelerini güncellemek gerekebilir.
-  API yakalama bu kırılganlığı büyük ölçüde azaltır (yapısal JSON, class adlarına bağlı değil).
-- Repost **sayısı** LinkedIn arayüzünde güvenilir şekilde yer almadığından, repost yalnızca
-  **var/yok** olarak tespit edilir.
-- Skor bir **olasılık tahminidir**, kesin hüküm değildir. Karar verirken gerekçeleri de değerlendir.
+- **API interception requires Chrome 111+ / modern Edge** (`content_scripts`
+  `world: "MAIN"`). On older browsers the API layer is disabled and the extension falls
+  back to embedded JSON + DOM scraping.
+- **LinkedIn's DOM changes often.** Selectors are written with flexible/text fallbacks,
+  but if scraping breaks one day you may need to update the selector lists in
+  `src/scraper.js`. API interception largely mitigates this (structural JSON, no class
+  names involved).
+- **Repost count:** LinkedIn doesn't expose a reliable repost count in its UI, so
+  repost is detected as **boolean only** (yes / no).
+- The score is a **probability estimate**, not a definitive verdict. Read the reasons
+  alongside the number.
 
-## Katkı
+## Contributing
 
-Hata raporu ve PR'lar memnuniyetle karşılanır. Geliştirme akışı:
+Bug reports and PRs welcome. Dev loop:
 
 ```bash
-git clone <bu-repo>
+git clone <this-repo>
 cd linkedin-ghost-job-detector
-# chrome://extensions -> "Paketlenmemiş öğe yükle" -> bu klasör
+# chrome://extensions -> "Load unpacked" -> this folder
 
-# Yerel hızlı kontrol (CI'ın yaptığının aynısı)
+# Local quick check (same as CI)
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
 for f in src/*.js popup/popup.js; do node --check "$f"; done
 ```
 
-Yeni bir dil eklemek için: `src/i18n.js` içindeki `MESSAGES` nesnesine kodu ekle
-(örn. `de: { ... }`), tüm anahtarları çevir, `popup/popup.html` içindeki
-`<select id="lang">` seçeneklerine bir `<option>` ekle. Başka kod değişikliği gerekmez.
+To add a new language: add the code to the `MESSAGES` object in `src/i18n.js`
+(e.g. `de: { ... }`), translate all keys, and add an `<option>` to the
+`<select id="lang">` in `popup/popup.html`. No other code changes needed.
 
-## Lisans
+## License
 
 [MIT](./LICENSE).

@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "LinkedIn Ghost Job Detector",
-  "version": "1.0.0",
-  "description": "LinkedIn iş ilanlarını analiz ederek hayalet (ghost) ilan olasılığını ölçer. Kural tabanlı + opsiyonel OpenAI analizi.",
+  "name": "LinkedIn Ghost Job Detector (Beta)",
+  "version": "0.1.0",
+  "version_name": "0.1.0 (Beta)",
+  "description": "Analyzes LinkedIn job postings to estimate ghost-job probability. Heuristic + optional OpenAI analysis. (Beta) — LinkedIn iş ilanlarını analiz eder.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": [
     "https://www.linkedin.com/*",
