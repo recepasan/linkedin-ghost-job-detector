@@ -183,6 +183,95 @@
     };
   };
 
+  // Voyager GraphQL yanıtını (interceptor'dan gelen) bizim veri şekline çevirir.
+  // En güvenilir kaynak budur: tüm timestamp'ler mutlak ve yapısaldır.
+  GD.parseVoyager = function (payload) {
+    const jp = payload && payload.jobPosting;
+    if (!jp) return null;
+    const inc = payload.included || [];
+    const now = Date.now();
+
+    const description = (jp.description && jp.description.text) || "";
+    const emp = inc.find((e) => e.$type && e.$type.endsWith("hiring.EmploymentStatus"));
+    const companyEntity = inc.find((e) => e.$type && e.$type.endsWith("organization.Company"));
+
+    const ageDays = jp.listedAt ? Math.round((now - jp.listedAt) / 86400000) : null;
+    let isReposted = jp.repostedJob === true;
+    let repostGapDays = null;
+    if (jp.originalListedAt && jp.listedAt && jp.listedAt - jp.originalListedAt > 3 * 86400000) {
+      isReposted = true;
+      repostGapDays = Math.round((jp.listedAt - jp.originalListedAt) / 86400000);
+    }
+    const listingWindowDays =
+      jp.expireAt && jp.listedAt ? Math.round((jp.expireAt - jp.listedAt) / 86400000) : null;
+
+    return {
+      url: location.href,
+      jobId: (jp.entityUrn || "").split(":").pop() || null,
+      title: jp.title || "",
+      company: companyEntity ? companyEntity.name || "" : "",
+      description,
+      descriptionLength: description.length,
+      metaText: "",
+      ageDays,
+      ageText: jp.listedAt ? new Date(jp.listedAt).toISOString().slice(0, 10) : "",
+      listedAt: jp.listedAt || null,
+      expireAt: jp.expireAt || null,
+      listingWindowDays,
+      isReposted,
+      repostGapDays,
+      applicantCount: null, // API'de yok -> DOM'dan gelir
+      applicantIsOver: false,
+      hasSalary: /(\$|€|£|₺|\bTL\b|maaş|salary|brüt)/i.test(description),
+      employmentType: emp ? emp.name || emp.localizedName || null : null,
+      activelyReviewing: false, // DOM sinyali
+      hasNamedPoster: jp.posterId != null,
+      expired: jp.expireAt ? now > jp.expireAt : false,
+      isClosed: jp.closedAt != null || (jp.jobState && jp.jobState !== "LISTED"),
+      jobState: jp.jobState || null,
+      suspended: Array.isArray(jp.suspendReasons) && jp.suspendReasons.length > 0,
+      trustFlag: !!jp.trustReviewDecision,
+      source: "voyager",
+      scrapedAt: now,
+    };
+  };
+
+  // DOM kazısı (dom) ile API verisini (api) birleştirir: zaman/durum alanlarında
+  // API'yi, başvuru sayısı/aktif inceleme gibi yalnızca DOM'da olanlarda DOM'u tercih eder.
+  GD.merge = function (dom, api) {
+    if (!api) return dom;
+    if (!dom) return api;
+    return {
+      ...dom,
+      // API'den kesin alanlar
+      jobId: api.jobId || dom.jobId,
+      title: dom.title || api.title,
+      company: dom.company || api.company,
+      description: dom.description || api.description,
+      descriptionLength: Math.max(dom.descriptionLength, api.descriptionLength),
+      ageDays: api.ageDays != null ? api.ageDays : dom.ageDays,
+      ageText: api.ageText || dom.ageText,
+      listedAt: api.listedAt,
+      expireAt: api.expireAt,
+      listingWindowDays: api.listingWindowDays,
+      isReposted: api.isReposted || dom.isReposted,
+      repostGapDays: api.repostGapDays != null ? api.repostGapDays : dom.repostGapDays,
+      expired: api.expired,
+      isClosed: api.isClosed,
+      jobState: api.jobState || dom.jobState,
+      suspended: api.suspended,
+      trustFlag: api.trustFlag,
+      hasSalary: dom.hasSalary || api.hasSalary,
+      employmentType: dom.employmentType || api.employmentType,
+      // DOM-only sinyaller korunur
+      applicantCount: dom.applicantCount != null ? dom.applicantCount : api.applicantCount,
+      applicantIsOver: dom.applicantIsOver,
+      activelyReviewing: dom.activelyReviewing,
+      hasNamedPoster: dom.hasNamedPoster || api.hasNamedPoster,
+      source: "voyager+dom",
+    };
+  };
+
   GD.isJobPage = function () {
     return (
       /linkedin\.com\/jobs\/(view|collections|search)/.test(location.href) &&

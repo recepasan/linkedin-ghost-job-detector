@@ -1,6 +1,6 @@
 # 👻 LinkedIn Ghost Job Detector
 
-LinkedIn iş ilanlarını tarayıp **hayalet ilan (ghost job)** olma olasılığını ölçen bir Chrome/Edge eklentisi (Manifest V3).
+LinkedIn iş ilanlarını tarayıp **hayalet ilan (ghost job)** olma olasılığını ölçen bir Chrome/Edge eklentisi (Manifest V3). Türkçe ve İngilizce arayüz desteklidir.
 
 Hayalet ilan = şirketin aktif olarak işe almadığı halde açık tuttuğu ilanlar: CV havuzu oluşturma, marka görünürlüğü, sürekli açık "evergreen" pozisyonlar, çok eski / tekrar yayınlanan, muğlak ve kişiselleştirilmemiş ilanlar.
 
@@ -10,13 +10,26 @@ Hayalet ilan = şirketin aktif olarak işe almadığı halde açık tuttuğu ila
 
 1. **Kural tabanlı (heuristic) — varsayılan, ücretsiz, anında**
 
-   Veriler iki kaynaktan alınır: render edilmiş DOM **ve** sayfaya gömülü LinkedIn
-   voyager JSON modeli. JSON'daki **mutlak timestamp'ler** (`listedAt`,
-   `originalListedAt`, `expireAt`, `closedAt`, `repostedJob`) "3 hafta önce" gibi
-   göreli metinlerden çok daha güvenilirdir; varsa onlar tercih edilir.
+   Veriler üç kaynaktan, güvenilirlik sırasına göre alınır:
+
+   - **(En iyi) LinkedIn Voyager API yanıtı.** Bir ilan açıldığında LinkedIn'in kendisi
+     `/voyager/api/graphql?...JobPostings...` isteğini atar. `interceptor.js` (sayfanın
+     MAIN world'ünde) `fetch`/`XHR`'ı yamalayıp bu **temiz, yapısal JSON yanıtını** yakalar
+     ve içerik script'ine iletir. Auth/csrf/queryId taklit edilmez — LinkedIn'in kendi
+     isteği okunur. Buradan `listedAt`, `originalListedAt`, `expireAt`, `closedAt`,
+     `repostedJob`, `jobState`, tam açıklama metni, `suspendReasons`, `posterId` gibi
+     **kesin** alanlar gelir.
+   - **Gömülü voyager JSON modeli** (sayfa HTML'inde) — API yakalanamazsa yedek.
+   - **Render edilmiş DOM** — başvuru sayısı ve "aktif inceleme" rozeti gibi yalnızca
+     arayüzde olan sinyaller için; ayrıca son çare yedeği.
+
+   JSON'daki **mutlak timestamp'ler** "3 hafta önce" gibi göreli metinlerden çok daha
+   güvenilirdir (kaydetme zamanı/saat dilimi belirsizliği yok); varsa onlar tercih edilir.
 
    Ghost olasılığını **artıran** sinyaller:
+   - `suspendReasons`/`trustReviewDecision` dolu (LinkedIn şüpheli işaretlemiş) — en güçlü
    - İlan yaşı (`listedAt`'ten kesin hesap; 8+ / 22+ / 45+ gün eşikleri)
+   - Çok uzun listeleme penceresi (`expireAt - listedAt` > 60/120 gün — sürekli/evergreen alım)
    - Yeniden yayınlanma (`repostedJob` bayrağı veya `originalListedAt` farkı)
    - Süresi dolmuş (`expireAt` geçmiş) ya da kapanmış (`closedAt`/`jobState`) ama hâlâ listede
    - Yüksek başvuru sayısına rağmen hâlâ açık olması
@@ -57,19 +70,51 @@ Hayalet ilan = şirketin aktif olarak işe almadığı halde açık tuttuğu ila
 
 ```
 manifest.json          # MV3 tanımı, izinler
-src/scraper.js         # LinkedIn DOM'undan veri çıkarma (TR + EN)
+src/interceptor.js     # MAIN world — LinkedIn Voyager API yanıtlarını yakalar
+src/scraper.js         # Voyager JSON parse + gömülü JSON + DOM kazıma + birleştirme
 src/analyzer.js        # Kural tabanlı skorlama
 src/ui.js              # Sayfaya enjekte edilen skor kartı
-src/content.js         # Akış yönetimi + SPA navigasyon izleme
+src/content.js         # Akış yönetimi + SPA navigasyon + API mesajlarını dinleme
 src/background.js       # OpenAI API çağrısı (service worker)
 popup/                 # Sonuç özeti + ayarlar arayüzü
 styles/badge.css       # Kart stilleri
 ```
 
-## Notlar & sınırlamalar
+## Dil
 
+Arayüz Türkçe ve İngilizce'yi destekler. Eklenti simgesi → **⚙️ Ayarlar / Settings** →
+**Panel dili / Panel language** seçeneğinden değiştir. Seçim hem sayfadaki kart hem de
+popup için anında uygulanır; AI analizinin döneceği dil de buna göre değişir.
+
+## Sınırlamalar & notlar
+
+- **API yakalama Chrome 111+ / güncel Edge gerektirir** (`content_scripts` `world: "MAIN"`).
+  Eski sürümlerde API katmanı devre dışı kalır, eklenti gömülü JSON + DOM ile çalışmaya devam eder.
 - **LinkedIn DOM'u sık değişir.** Selector'lar esnek ve metin/regex yedeklemeli yazıldı; yine de
   bir gün veri çekilemezse `src/scraper.js` içindeki selector listelerini güncellemek gerekebilir.
+  API yakalama bu kırılganlığı büyük ölçüde azaltır (yapısal JSON, class adlarına bağlı değil).
 - Repost **sayısı** LinkedIn arayüzünde güvenilir şekilde yer almadığından, repost yalnızca
   **var/yok** olarak tespit edilir.
 - Skor bir **olasılık tahminidir**, kesin hüküm değildir. Karar verirken gerekçeleri de değerlendir.
+
+## Katkı
+
+Hata raporu ve PR'lar memnuniyetle karşılanır. Geliştirme akışı:
+
+```bash
+git clone <bu-repo>
+cd linkedin-ghost-job-detector
+# chrome://extensions -> "Paketlenmemiş öğe yükle" -> bu klasör
+
+# Yerel hızlı kontrol (CI'ın yaptığının aynısı)
+node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"
+for f in src/*.js popup/popup.js; do node --check "$f"; done
+```
+
+Yeni bir dil eklemek için: `src/i18n.js` içindeki `MESSAGES` nesnesine kodu ekle
+(örn. `de: { ... }`), tüm anahtarları çevir, `popup/popup.html` içindeki
+`<select id="lang">` seçeneklerine bir `<option>` ekle. Başka kod değişikliği gerekmez.
+
+## Lisans
+
+[MIT](./LICENSE).

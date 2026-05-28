@@ -2,28 +2,55 @@
 // API anahtarı chrome.storage.local içinde tutulur; çağrı service worker'dan yapılır.
 const DEFAULT_MODEL = "gpt-4o-mini";
 
-function buildPrompt(p) {
-  return `Sen bir işe alım uzmanısın. Aşağıdaki LinkedIn iş ilanının "hayalet ilan" (ghost job) olma olasılığını değerlendir.
+const PROMPTS = {
+  tr: {
+    intro:
+      'Sen bir işe alım uzmanısın. Aşağıdaki LinkedIn iş ilanının "hayalet ilan" (ghost job) olma olasılığını değerlendir.\n\nHayalet ilan: şirketin aktif olarak işe almadığı halde açık tuttuğu ilanlar (CV havuzu oluşturma, marka görünürlüğü, sürekli açık "evergreen" ilanlar, çok eski/tekrar yayınlanan, muğlak ve kişiselleştirilmemiş ilanlar).',
+    factsNote:
+      'Not: "activelyReviewing=true" ve "hasNamedPoster=true" ilanın CANLI/gerçek olduğuna işaret eder (ghost skorunu düşür). "reposted=true", uzun "ageDays", "expired=true" veya "jobState != LISTED" ghost olasılığını artırır.',
+    heuristicLabel: "Kural tabanlı ön skor",
+    titleLabel: "Başlık", companyLabel: "Şirket", metaLabel: "Meta",
+    factsLabel: "Kesin veriler (LinkedIn'in gömülü modelinden — göreli metinden daha güvenilir)",
+    descLabel: "İlan açıklaması",
+    none: "(yok)", empty: "(boş)",
+    schema:
+      'Yanıtı SADECE şu alanlara sahip geçerli bir JSON nesnesi olarak ver:\n{"ghostScore": <0-100 tamsayı>, "verdict": "<tek cümle Türkçe karar>", "signals": ["<sinyal1>", "<sinyal2>"], "summary": "<2-3 cümle Türkçe özet>"}',
+  },
+  en: {
+    intro:
+      'You are a recruitment expert. Evaluate how likely the following LinkedIn job posting is a "ghost job".\n\nGhost job: a posting kept open while the company isn\'t actively hiring (building a CV pool, brand visibility, perpetually open "evergreen" roles, very old/reposted, vague and impersonal listings).',
+    factsNote:
+      'Note: "activelyReviewing=true" and "hasNamedPoster=true" indicate the posting is LIVE/genuine (lower the ghost score). "reposted=true", a large "ageDays", "expired=true", or "jobState != LISTED" increase the ghost likelihood.',
+    heuristicLabel: "Heuristic pre-score",
+    titleLabel: "Title", companyLabel: "Company", metaLabel: "Meta",
+    factsLabel: "Precise data (from LinkedIn's embedded model — more reliable than relative text)",
+    descLabel: "Job description",
+    none: "(none)", empty: "(empty)",
+    schema:
+      'Respond with ONLY a valid JSON object with exactly these fields:\n{"ghostScore": <integer 0-100>, "verdict": "<one-sentence English verdict>", "signals": ["<signal1>", "<signal2>"], "summary": "<2-3 sentence English summary>"}',
+  },
+};
 
-Hayalet ilan: şirketin aktif olarak işe almadığı halde açık tuttuğu ilanlar (CV havuzu oluşturma, marka görünürlüğü, sürekli açık "evergreen" ilanlar, çok eski/tekrar yayınlanan, muğlak ve kişiselleştirilmemiş ilanlar).
+function buildPrompt(p, lang) {
+  const L = PROMPTS[lang === "en" ? "en" : "tr"];
+  return `${L.intro}
 
-Başlık: ${p.title || "(yok)"}
-Şirket: ${p.company || "(yok)"}
-Meta: ${p.metaText || "(yok)"}
+${L.titleLabel}: ${p.title || L.none}
+${L.companyLabel}: ${p.company || L.none}
+${L.metaLabel}: ${p.metaText || L.none}
 
-Kesin veriler (LinkedIn'in gömülü modelinden — göreli metinden daha güvenilir):
-${p.facts ? JSON.stringify(p.facts) : "(yok)"}
-Not: "activelyReviewing=true" ve "hasNamedPoster=true" ilanın CANLI/gerçek olduğuna işaret eder (ghost skorunu düşür). "reposted=true", uzun "ageDays", "expired=true" veya "jobState != LISTED" ghost olasılığını artırır.
+${L.factsLabel}:
+${p.facts ? JSON.stringify(p.facts) : L.none}
+${L.factsNote}
 
-Kural tabanlı ön skor: ${p.heuristic?.score ?? "?"}/100
+${L.heuristicLabel}: ${p.heuristic?.score ?? "?"}/100
 
-İlan açıklaması:
+${L.descLabel}:
 """
-${p.description || "(boş)"}
+${p.description || L.empty}
 """
 
-Yanıtı SADECE şu alanlara sahip bir JSON nesnesi olarak ver:
-{"ghostScore": <0-100 tamsayı>, "verdict": "<tek cümle Türkçe karar>", "signals": ["<sinyal1>", "<sinyal2>"], "summary": "<2-3 cümle Türkçe özet>"}`;
+${L.schema}`;
 }
 
 function extractJson(text) {
@@ -39,6 +66,12 @@ async function analyzeAI(payload) {
   const { apiKey, model } = await chrome.storage.local.get(["apiKey", "model"]);
   if (!apiKey) return { ok: false, error: "NO_API_KEY" };
 
+  const lang = payload.lang === "en" ? "en" : "tr";
+  const systemMsg =
+    lang === "en"
+      ? "You analyze job postings. Return only valid JSON."
+      : "Sen iş ilanlarını analiz eden bir uzmansın. Yalnızca geçerli JSON döndür.";
+
   const resp = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -48,12 +81,8 @@ async function analyzeAI(payload) {
     body: JSON.stringify({
       model: model || DEFAULT_MODEL,
       messages: [
-        {
-          role: "system",
-          content:
-            "Sen iş ilanlarını analiz eden bir uzmansın. Yalnızca geçerli JSON döndür.",
-        },
-        { role: "user", content: buildPrompt(payload) },
+        { role: "system", content: systemMsg },
+        { role: "user", content: buildPrompt(payload, lang) },
       ],
       max_tokens: 700,
       temperature: 0.2,
@@ -78,7 +107,7 @@ async function analyzeAI(payload) {
     result: {
       score,
       level,
-      verdict: parsed.verdict || "AI değerlendirmesi",
+      verdict: parsed.verdict || (lang === "en" ? "AI assessment" : "AI değerlendirmesi"),
       summary: parsed.summary || "",
       reasons: (parsed.signals || []).map((s) => ({ points: "", label: s })),
     },

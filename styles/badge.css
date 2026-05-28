@@ -30,7 +30,11 @@
   align-items: flex-start;
   gap: 10px;
   padding: 14px 14px 8px;
+  cursor: move;
+  user-select: none;
 }
+#ghost-detector-panel.gd-dragging { user-select: none; animation: none; }
+#ghost-detector-panel.gd-dragging .gd-bar-fill { transition: none; }
 #ghost-detector-panel .gd-emoji { font-size: 22px; line-height: 1; }
 #ghost-detector-panel .gd-title { flex: 1; }
 #ghost-detector-panel .gd-title strong { font-size: 15px; }

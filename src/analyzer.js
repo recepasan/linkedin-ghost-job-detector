@@ -1,6 +1,6 @@
 // analyzer.js — Kural tabanlı (heuristic) ghost-job skorlaması.
-// 0-100 arası skor; her sinyal "reasons" içinde puanıyla listelenir.
-// Pozitif (canlı ilan) sinyalleri negatif puanla skoru düşürür.
+// Dil-bağımsız sebep nesneleri üretir: { points, key, params }. Çeviri ui.js /
+// popup.js tarafında GhostI18n.t() ile yapılır.
 (function () {
   const GD = (window.__ghostDetector = window.__ghostDetector || {});
 
@@ -33,66 +33,76 @@
     const reasons = [];
     let score = 0;
     const text = (data.description + " " + data.metaText).toLowerCase();
-    const add = (points, label) => { score += points; reasons.push({ points, label }); };
+    const add = (points, key, params) => {
+      score += points;
+      reasons.push({ points, key, params: params || null });
+    };
 
-    // --- Kapalı / süresi dolmuş ilan (kesin JSON sinyali) ---
-    if (data.isClosed) {
-      add(25, `İlan artık aktif değil (durum: ${data.jobState || "kapalı"})`);
-    } else if (data.expired) {
-      add(15, "İlan süresi dolmuş ama hâlâ listede görünüyor");
+    // Güvenlik / şüphe
+    if (data.suspended) add(30, "reason.suspended");
+    if (data.trustFlag) add(15, "reason.trustFlag");
+
+    // Kapalı / süresi dolmuş
+    if (data.isClosed) add(25, "reason.closed", { state: data.jobState || "closed" });
+    else if (data.expired) add(15, "reason.expired");
+
+    // Uzun listeleme penceresi
+    if (data.listingWindowDays != null) {
+      if (data.listingWindowDays > 120) add(12, "reason.veryLongWindow", { days: data.listingWindowDays });
+      else if (data.listingWindowDays > 60) add(8, "reason.longWindow", { days: data.listingWindowDays });
     }
 
-    // --- İlan yaşı ---
+    // İlan yaşı
     if (data.ageDays != null) {
-      if (data.ageDays > 45) add(30, `İlan çok eski (~${data.ageDays} gün) — hâlâ açık`);
-      else if (data.ageDays > 21) add(20, `İlan eski (~${data.ageDays} gün)`);
-      else if (data.ageDays > 7) add(10, `İlan ${data.ageDays} gündür açık`);
+      if (data.ageDays > 45) add(30, "reason.veryOld", { days: data.ageDays });
+      else if (data.ageDays > 21) add(20, "reason.old", { days: data.ageDays });
+      else if (data.ageDays > 7) add(10, "reason.aging", { days: data.ageDays });
     }
 
-    // --- Repost ---
-    if (data.repostGapDays != null) {
-      add(20, `Yeniden yayınlanmış — orijinali ~${data.repostGapDays} gün daha eski`);
-    } else if (data.isReposted) {
-      add(15, "İlan yeniden yayınlanmış (reposted)");
-    }
+    // Repost
+    if (data.repostGapDays != null) add(20, "reason.repostGap", { days: data.repostGapDays });
+    else if (data.isReposted) add(15, "reason.reposted");
 
-    // --- Yüksek başvuru + hâlâ açık + eski ---
+    // Yüksek başvuru + hâlâ açık + eski
     if (
       data.applicantCount != null &&
       (data.applicantIsOver || data.applicantCount >= 100) &&
       (data.ageDays == null || data.ageDays > 14)
     ) {
-      add(10, `Yüksek başvuru (${data.applicantIsOver ? data.applicantCount + "+" : data.applicantCount}) olmasına rağmen ilan açık`);
+      const count = data.applicantIsOver ? data.applicantCount + "+" : String(data.applicantCount);
+      add(10, "reason.highApplicants", { count });
     }
 
-    // --- Evergreen / "sürekli alım" ---
+    // Evergreen / "sürekli alım"
     const evergreenHits = countMatches(text, EVERGREEN);
-    if (evergreenHits.length) add(20, `"Sürekli alım/yetenek havuzu" ifadesi: "${evergreenHits[0]}"`);
+    if (evergreenHits.length) add(20, "reason.evergreen", { phrase: evergreenHits[0] });
 
-    // --- Klişe / buzzword yoğunluğu ---
+    // Klişe / buzzword
     const buzzHits = countMatches(text, BUZZWORDS);
     if (buzzHits.length) {
-      add(Math.min(buzzHits.length * 3, 18), `${buzzHits.length} klişe ifade (ör. "${buzzHits[0]}")`);
+      add(Math.min(buzzHits.length * 3, 18), "reason.buzzwords", {
+        count: buzzHits.length, phrase: buzzHits[0],
+      });
     }
 
-    // --- Maaş yok ---
-    if (!data.hasSalary) add(5, "Maaş bilgisi belirtilmemiş");
+    // Maaş yok
+    if (!data.hasSalary) add(5, "reason.noSalary");
 
-    // --- Kısa / muğlak açıklama ---
-    if (data.descriptionLength > 0 && data.descriptionLength < 400) add(8, "Açıklama çok kısa/muğlak");
-    else if (data.descriptionLength === 0) add(5, "Açıklama metni okunamadı");
+    // Açıklama uzunluğu
+    if (data.descriptionLength > 0 && data.descriptionLength < 400) add(8, "reason.shortDesc");
+    else if (data.descriptionLength === 0) add(5, "reason.noDesc");
 
-    // --- POZİTİF sinyaller (canlı ilan -> skoru düşür) ---
-    if (data.activelyReviewing) add(-15, "LinkedIn: başvurular aktif olarak inceleniyor (canlı ilan)");
-    if (data.hasNamedPoster) add(-8, "İlanı yayınlayan kişi belli / işe alım ekibi ulaşılabilir");
+    // Pozitif sinyaller (skoru düşür)
+    if (data.activelyReviewing) add(-15, "reason.activelyReviewing");
+    if (data.hasNamedPoster) add(-8, "reason.namedPoster");
 
     score = Math.max(0, Math.min(100, score));
 
-    let verdict, level;
-    if (score >= 60) { verdict = "Yüksek risk — muhtemel hayalet ilan"; level = "high"; }
-    else if (score >= 30) { verdict = "Orta risk — şüpheli"; level = "medium"; }
-    else { verdict = "Düşük risk — muhtemelen gerçek"; level = "low"; }
+    let verdictKey, level;
+    if (score >= 60) { verdictKey = "verdict.high"; level = "high"; }
+    else if (score >= 30) { verdictKey = "verdict.medium"; level = "medium"; }
+    else { verdictKey = "verdict.low"; level = "low"; }
 
-    return { score, verdict, level, reasons, source: "heuristic" };
+    return { score, verdictKey, level, reasons, source: "heuristic" };
   };
 })();

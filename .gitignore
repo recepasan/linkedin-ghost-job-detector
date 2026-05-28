@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editör
+.vscode/
+.idea/
+*.swp
+*~
+
+# Geliştirme artıkları
+node_modules/
+*.log
+.env
+.env.*
+
+# Eklenti paketleme çıktısı
+*.zip
+*.crx
+*.pem
+
+# Yerel test verisi
+linkedin.html
+linkedin.json

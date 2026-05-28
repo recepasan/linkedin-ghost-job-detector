@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,13 +8,13 @@
   </head>
   <body>
     <header>
-      <h1>👻 Ghost Job Detector</h1>
-      <button id="tab-toggle" class="link">⚙️ Ayarlar</button>
+      <h1 data-i18n="popup.title">👻 Ghost Job Detector</h1>
+      <button id="tab-toggle" class="link" data-i18n="popup.settings_btn">⚙️ Ayarlar</button>
     </header>
 
     <!-- Sonuç görünümü -->
     <section id="result-view">
-      <div id="no-result" class="muted">
+      <div id="no-result" class="muted" data-i18n="popup.no_result">
         Bir LinkedIn iş ilanı açın. Analiz sayfada otomatik görünür.
       </div>
       <div id="result-card" hidden>
@@ -30,36 +30,43 @@
         <p id="summary" class="summary" hidden></p>
       </div>
       <div class="btn-row">
-        <button id="reanalyze">🔄 Yeniden Tara</button>
-        <button id="run-ai" class="primary">🤖 AI Analizi</button>
+        <button id="reanalyze" data-i18n="popup.reanalyze">🔄 Yeniden Tara</button>
+        <button id="run-ai" class="primary" data-i18n="popup.ai_analyze">🤖 AI Analizi</button>
       </div>
     </section>
 
     <!-- Ayarlar görünümü -->
     <section id="settings-view" hidden>
-      <label for="apiKey">OpenAI API Anahtarı</label>
+      <label for="lang" data-i18n="popup.lang_label">Panel dili</label>
+      <select id="lang">
+        <option value="tr">Türkçe</option>
+        <option value="en">English</option>
+      </select>
+
+      <label for="apiKey" data-i18n="popup.api_key">OpenAI API Anahtarı</label>
       <input id="apiKey" type="password" placeholder="sk-..." />
       <p class="hint">
-        Anahtar yalnızca tarayıcınızda (chrome.storage) saklanır.
-        <a href="https://platform.openai.com/api-keys" target="_blank">Anahtar al ↗</a>
+        <span data-i18n="popup.api_key_hint">Anahtar yalnızca tarayıcınızda (chrome.storage) saklanır.</span>
+        <a href="https://platform.openai.com/api-keys" target="_blank" data-i18n="popup.api_key_link">Anahtar al ↗</a>
       </p>
 
-      <label for="model">Model</label>
+      <label for="model" data-i18n="popup.model">Model</label>
       <select id="model">
-        <option value="gpt-4o-mini">GPT-4o mini (hızlı/ucuz)</option>
-        <option value="gpt-4o">GPT-4o (dengeli)</option>
-        <option value="gpt-4.1">GPT-4.1 (en güçlü)</option>
+        <option value="gpt-4o-mini" data-i18n="model.4o_mini">GPT-4o mini (hızlı/ucuz)</option>
+        <option value="gpt-4o" data-i18n="model.4o">GPT-4o (dengeli)</option>
+        <option value="gpt-5.4" data-i18n="model.5_4">GPT-5.4 (en güçlü)</option>
       </select>
 
       <label class="checkbox">
         <input id="autoAi" type="checkbox" />
-        Her ilanda otomatik AI analizi yap
+        <span data-i18n="popup.auto_ai">Her ilanda otomatik AI analizi yap</span>
       </label>
 
-      <button id="save" class="primary">Kaydet</button>
-      <div id="saved-msg" class="saved" hidden>✓ Kaydedildi</div>
+      <button id="save" class="primary" data-i18n="popup.save">Kaydet</button>
+      <div id="saved-msg" class="saved" hidden data-i18n="popup.saved">✓ Kaydedildi</div>
     </section>
 
+    <script src="../src/i18n.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
